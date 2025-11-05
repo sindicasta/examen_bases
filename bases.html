@@ -1,0 +1,902 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Repaso BD — Arcade Interactivo (Final)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root{
+      --neon1:#06b6d4; --neon2:#8b5cf6; --neon3:#f97316; --neon4:#10b981;
+      --bg-dark:#040617; --card:#071232; --glass: rgba(255,255,255,0.03);
+    }
+    html,body{height:100%}
+    body{
+      margin:0; font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial;
+      background:
+        radial-gradient(circle at 10% 10%, rgba(139,92,246,0.06), transparent 12%),
+        radial-gradient(circle at 90% 90%, rgba(6,182,212,0.05), transparent 18%),
+        linear-gradient(180deg,#020617 0%, #071132 100%);
+      color:#e6eef8;
+      -webkit-font-smoothing:antialiased;
+    }
+
+    /* Fixed nav */
+    nav.fixed { position: fixed; top: 0; left: 0; right: 0; z-index: 999; backdrop-filter: blur(6px);
+                background: linear-gradient(90deg, rgba(10,8,25,0.65), rgba(6,11,27,0.65));
+                border-bottom:1px solid rgba(255,255,255,0.04); }
+    main{padding-top:88px;}
+
+    .card {
+      background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+      border: 1px solid rgba(255,255,255,0.04);
+      border-radius: 14px;
+      box-shadow: 0 8px 40px rgba(2,6,23,0.6);
+    }
+    .glow-btn { background: linear-gradient(90deg,var(--neon2),var(--neon1)); color:white; box-shadow:0 12px 40px rgba(139,92,246,0.12); }
+    .small-ghost { background:transparent; border:1px solid rgba(255,255,255,0.06); color:#dbeafe; }
+
+    /* Flash/feedback styles */
+    .correct-flash { animation: correctFlash .6s ease; }
+    .wrong-flash { animation: wrongFlash .5s ease; }
+    @keyframes correctFlash {
+      0% { box-shadow: 0 0 0 0 rgba(16,185,129,0.0); transform: scale(1); }
+      50% { box-shadow: 0 0 30px 8px rgba(16,185,129,0.16); transform: scale(1.03); }
+      100% { box-shadow: 0 0 0 0 rgba(16,185,129,0.0); transform: scale(1); }
+    }
+    @keyframes wrongFlash {
+      0% { box-shadow: 0 0 0 0 rgba(239,68,68,0.0); transform: translateX(0); }
+      30% { transform: translateX(-6px); }
+      60% { transform: translateX(6px); box-shadow: 0 0 30px 6px rgba(239,68,68,0.14); }
+      100% { transform: translateX(0); box-shadow: 0 0 0 0 rgba(239,68,68,0.0); }
+    }
+
+    /* Matching UI */
+    .term, .def { cursor:pointer; user-select:none; padding:10px; border-radius:10px; transition: transform .12s ease, box-shadow .12s ease; }
+    .term:hover, .def:hover { transform: translateY(-3px); box-shadow: 0 8px 20px rgba(0,0,0,0.4); }
+    .disabled { opacity:0.6; pointer-events:none; transform:none !important; }
+
+    /* Timer bar */
+    .timer-bar { height:10px; background:linear-gradient(90deg,var(--neon3),var(--neon1)); border-radius:999px; transition: width .2s linear; }
+
+    /* responsive */
+    @media (max-width:640px){ nav .menu { display:none } nav .menu-sm { display:inline-block } }
+    @media (min-width:641px){ nav .menu { display:inline-flex; gap:8px } nav .menu-sm { display:none } }
+  </style>
+</head>
+<body>
+
+  <!-- NAV FIXED -->
+  <nav class="fixed w-full">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div style="background:linear-gradient(90deg,var(--neon2),var(--neon1)); padding:.45rem .6rem; border-radius:8px; color:black; font-weight:700;">REPASO BD</div>
+        <div class="hidden sm:block text-sm text-slate-200 opacity-80">Arcade • Interactivo • Oral & Práctico</div>
+      </div>
+
+      <div class="menu text-sm">
+        <a href="#mod1" class="px-3 py-2 rounded-md hover:bg-white/5">Mód 1</a>
+        <a href="#mod2" class="px-3 py-2 rounded-md hover:bg-white/5">Mód 2</a>
+        <a href="#mod3" class="px-3 py-2 rounded-md hover:bg-white/5">Mód 3</a>
+        <a href="#mod4" class="px-3 py-2 rounded-md hover:bg-white/5">Mód 4</a>
+        <a href="#mod5" class="px-3 py-2 rounded-md hover:bg-white/5">Mód 5</a>
+        <a href="#mod6" class="px-3 py-2 rounded-md hover:bg-white/5">Mód 6</a>
+        <a href="#mod7" class="px-3 py-2 rounded-md hover:bg-white/5">Mód 7</a>
+        <a href="#mod8" class="px-3 py-2 rounded-md hover:bg-white/5">Mód 8</a>
+      </div>
+
+      <div class="menu-sm">
+        <button id="openNav" class="px-3 py-1 rounded-md small-ghost">Menu</button>
+      </div>
+    </div>
+  </nav>
+
+  <main class="max-w-6xl mx-auto px-4 pb-12">
+    <header class="mb-6">
+      <div class="card p-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+        <div>
+          <h1 class="text-3xl font-extrabold" style="color:var(--neon2)">🎮 Repaso Interactivo — Bases de Datos (Final)</h1>
+          <p class="mt-1 text-slate-200">Arcade mode, sonidos divertidos y ejercicios para reventar el oral y la práctica.</p>
+        </div>
+        <div class="flex gap-3">
+          <button id="startPractice" class="glow-btn px-4 py-2 rounded-md">Comenzar</button>
+          <button id="quickMode" class="small-ghost px-4 py-2 rounded-md">Modo rápido</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- MODULES 1-7: reuse previous content (kept concise here) -->
+    <!-- For brevity in this message I'll include modules 1-7 content similar to prior final (unchanged), then add Module 8 and enhanced matching feedback. -->
+    <!-- Módulo 1 -->
+    <section id="mod1" class="card p-6 mb-6">
+      <div class="flex justify-between items-start">
+        <div>
+          <h2 class="text-2xl font-bold" style="color:var(--neon1)">Módulo 1 — Fundamentos y Diseño de BD</h2>
+          <p class="mt-1 text-slate-300">Explicaciones ampliadas para entender el "por qué" del diseño de bases de datos.</p>
+        </div>
+        <div class="text-sm opacity-80">Teoría + 15 preguntas</div>
+      </div>
+
+      <div class="mt-6 grid md:grid-cols-2 gap-4">
+        <!-- Extended definitions (same as previous final content, slightly condensed here) -->
+        <article class="p-4 rounded-lg bg-gradient-to-br from-white/3 to-white/2">
+          <h3 class="font-semibold">DDL vs DML</h3>
+          <p class="mt-2 text-sm text-slate-200">DDL = planos (CREATE/ALTER/DROP). DML = manipulación de datos (INSERT/UPDATE/DELETE/SELECT).</p>
+        </article>
+        <article class="p-4 rounded-lg bg-gradient-to-br from-white/3 to-white/2">
+          <h3 class="font-semibold">PK / FK</h3>
+          <p class="mt-2 text-sm text-slate-200">PK identifica filas de forma única; FK conecta tablas y garantiza integridad referencial.</p>
+        </article>
+        <article class="p-4 rounded-lg bg-gradient-to-br from-white/3 to-white/2">
+          <h3 class="font-semibold">Normalización</h3>
+          <p class="mt-2 text-sm text-slate-200">Organizar datos para evitar redundancia y anomalías; se aplica en formas normales (1FN,2FN,3FN).</p>
+        </article>
+        <article class="p-4 rounded-lg bg-gradient-to-br from-white/3 to-white/2">
+          <h3 class="font-semibold">1FN / 2FN / 3FN</h3>
+          <p class="mt-2 text-sm text-slate-200">1FN: atómico. 2FN: evita dependencias parciales. 3FN: elimina dependencias transitivas.</p>
+        </article>
+        <article class="p-4 rounded-lg bg-gradient-to-br from-white/3 to-white/2">
+          <h3 class="font-semibold">Anomalías</h3>
+          <p class="mt-2 text-sm text-slate-200">Inserción, borrado y actualización son problemas por mal diseño/duplicidad.</p>
+        </article>
+        <article class="p-4 rounded-lg bg-gradient-to-br from-white/3 to-white/2">
+          <h3 class="font-semibold">Diagramas ER y N:M</h3>
+          <p class="mt-2 text-sm text-slate-200">ER = mapa visual. N:M se implementa con tabla puente (ej: venta_detalle).</p>
+        </article>
+        <article class="p-4 rounded-lg bg-gradient-to-br from-white/3 to-white/2">
+          <h3 class="font-semibold">CHAR vs VARCHAR</h3>
+          <p class="mt-2 text-sm text-slate-200">CHAR fijo (longitud constante); VARCHAR variable (ahorra espacio si la longitud cambia).</p>
+        </article>
+      </div>
+
+      <!-- 15 Qs (kept) -->
+      <div class="mt-6">
+        <h3 class="text-lg font-bold" style="color:var(--neon3)">Preguntas (Mód 1) — toca para ver</h3>
+        <div class="grid md:grid-cols-2 gap-3 mt-3">
+          <!-- 15 details -->
+          <details class="bg-black/30 p-3 rounded"><summary class="font-semibold">1. ¿Qué es DDL?</summary><div class="mt-2 text-sm">Lenguaje que define estructura (CREATE TABLE).</div></details>
+          <details class="bg-black/30 p-3 rounded"><summary class="font-semibold">2. ¿Qué es DML?</summary><div class="mt-2 text-sm">Lenguaje para manipular datos (INSERT/UPDATE/DELETE/SELECT).</div></details>
+          <details class="bg-black/30 p-3 rounded"><summary class="font-semibold">3. ¿Qué es PK?</summary><div class="mt-2 text-sm">Clave primaria: identificador único de la fila.</div></details>
+          <details class="bg-black/30 p-3 rounded"><summary class="font-semibold">4. ¿Qué es FK?</summary><div class="mt-2 text-sm">Clave foránea que referencia otra tabla.</div></details>
+          <details class="bg-black/30 p-3 rounded"><summary class="font-semibold">5. ¿Qué evita la normalización?</summary><div class="mt-2 text-sm">Evita redundancia e inconsistencias.</div></details>
+          <details class="bg-black/30 p-3 rounded"><summary class="font-semibold">6. ¿1FN?</summary><div class="mt-2 text-sm">Valores atómicos por celda.</div></details>
+          <details class="bg-black/30 p-3 rounded"><summary class="font-semibold">7. ¿2FN?</summary><div class="mt-2 text-sm">Sin dependencias parciales en PK compuesta.</div></details>
+          <details class="bg-black/30 p-3 rounded"><summary class="font-semibold">8. ¿3FN?</summary><div class="mt-2 text-sm">Sin dependencias transitivas entre no-claves.</div></details>
+          <details class="bg-black/30 p-3 rounded"><summary class="font-semibold">9. Ejemplo anomalía inserción</summary><div class="mt-2 text-sm">No poder crear producto sin proveedor si están mezclados en una misma fila.</div></details>
+          <details class="bg-black/30 p-3 rounded"><summary class="font-semibold">10. Cardinalidad 1:N</summary><div class="mt-2 text-sm">Un registro A tiene muchos registros B.</div></details>
+          <details class="bg-black/30 p-3 rounded"><summary class="font-semibold">11. ¿Qué es tabla puente?</summary><div class="mt-2 text-sm">Tabla intermedia con dos FKs para N:M.</div></details>
+          <details class="bg-black/30 p-3 rounded"><summary class="font-semibold">12. ¿Cuándo CHAR?</summary><div class="mt-2 text-sm">Cuando longitud es fija para todos los valores.</div></details>
+          <details class="bg-black/30 p-3 rounded"><summary class="font-semibold">13. ¿Integridad referencial?</summary><div class="mt-2 text-sm">FK apunta siempre a PK existente.</div></details>
+          <details class="bg-black/30 p-3 rounded"><summary class="font-semibold">14. ¿Qué pasa con duplicidad?</summary><div class="mt-2 text-sm">Causa inconsistencias y dificulta actualizaciones.</div></details>
+          <details class="bg-black/30 p-3 rounded"><summary class="font-semibold">15. Objetivo normalizar</summary><div class="mt-2 text-sm">Diseño claro, sin redundancia y fácil de mantener.</div></details>
+        </div>
+      </div>
+    </section>
+
+    <!-- Módulo 2 -->
+    <section id="mod2" class="card p-6 mb-6">
+      <div class="flex justify-between items-start">
+        <div>
+          <h2 class="text-2xl font-bold" style="color:var(--neon2)">Módulo 2 — Consultas SQL</h2>
+          <p class="mt-1 text-slate-300">SELECT, JOINs, filtros, agregaciones y CTEs con ejemplos mentales.</p>
+        </div>
+        <div class="text-sm opacity-80">Teoría + 15 preguntas</div>
+      </div>
+
+      <div class="mt-6 grid md:grid-cols-2 gap-4">
+        <article class="p-4 rounded bg-white/5">
+          <h3 class="font-semibold">INNER JOIN vs LEFT JOIN</h3>
+          <p class="mt-2 text-sm text-slate-200">INNER = intersección; LEFT = todo de la izquierda + coincidencias.</p>
+        </article>
+
+        <article class="p-4 rounded bg-white/5">
+          <h3 class="font-semibold">GROUP BY, WHERE y HAVING</h3>
+          <p class="mt-2 text-sm text-slate-200">WHERE filtra filas; HAVING filtra después de agrupar (por agregados).</p>
+        </article>
+
+        <article class="p-4 rounded bg-white/5">
+          <h3 class="font-semibold">Filtros y operadores</h3>
+          <p class="mt-2 text-sm text-slate-200">LIKE (patrones), IN (lista), BETWEEN (rango), IS NULL (nulos).</p>
+        </article>
+
+        <article class="p-4 rounded bg-white/5">
+          <h3 class="font-semibold">ORDER BY / LIMIT / OFFSET</h3>
+          <p class="mt-2 text-sm text-slate-200">Ordena y pagina los resultados.</p>
+        </article>
+
+        <article class="p-4 rounded bg-white/5">
+          <h3 class="font-semibold">Subconsultas y CTE</h3>
+          <p class="mt-2 text-sm text-slate-200">WITH ayuda a dividir queries complejas en pasos legibles.</p>
+        </article>
+
+        <article class="p-4 rounded bg-white/5">
+          <h3 class="font-semibold">Funciones agregadas</h3>
+          <p class="mt-2 text-sm text-slate-200">COUNT, SUM, AVG, MAX, MIN para resumir datos.</p>
+        </article>
+      </div>
+
+      <div class="mt-6">
+        <h3 class="text-lg font-bold" style="color:var(--neon3)">Preguntas (Mód 2)</h3>
+        <div class="grid md:grid-cols-2 gap-3 mt-3">
+          <!-- 15 q's same as before -->
+          <details class="bg-black/30 p-3 rounded"><summary class="font-semibold">1. ¿Qué devuelve INNER JOIN?</summary><div class="mt-2 text-sm">Filas coincidentes en ambas tablas.</div></details>
+          <details class="bg-black/30 p-3 rounded"><summary class="font-semibold">2. ¿Qué hace LEFT JOIN?</summary><div class="mt-2 text-sm">Incluye todas las filas del lado izquierdo aunque no tengan pareja.</div></details>
+          <details class="bg-black/30 p-3 rounded"><summary class="font-semibold">3. ¿Para qué GROUP BY?</summary><div class="mt-2 text-sm">Agrupar filas para aplicar agregación por grupo.</div></details>
+          <details class="bg-black/30 p-3 rounded"><summary class="font-semibold">4. ¿WHERE o HAVING?</summary><div class="mt-2 text-sm">WHERE antes de agrupar; HAVING después.</div></details>
+          <details class="bg-black/30 p-3 rounded"><summary class="font-semibold">5. ¿SELECT DISTINCT?</summary><div class="mt-2 text-sm">Eliminar duplicados del resultado.</div></details>
+          <details class="bg-black/30 p-3 rounded"><summary class="font-semibold">6. LIKE '%abc'?</summary><div class="mt-2 text-sm">Terminan en 'abc'.</div></details>
+          <details class="bg-black/30 p-3 rounded"><summary class="font-semibold">7. ¿IN(...) sirve para?</summary><div class="mt-2 text-sm">Comparar con una lista de valores.</div></details>
+          <details class="bg-black/30 p-3 rounded"><summary class="font-semibold">8. ¿BETWEEN?</summary><div class="mt-2 text-sm">Rango inclusivo.</div></details>
+          <details class="bg-black/30 p-3 rounded"><summary class="font-semibold">9. ¿IS NULL?</summary><div class="mt-2 text-sm">Comprobar ausencia de valor.</div></details>
+          <details class="bg-black/30 p-3 rounded"><summary class="font-semibold">10. ¿ORDER BY DESC?</summary><div class="mt-2 text-sm">Orden descendente.</div></details>
+          <details class="bg-black/30 p-3 rounded"><summary class="font-semibold">11. ¿LIMIT + OFFSET?</summary><div class="mt-2 text-sm">Paginación de resultados.</div></details>
+          <details class="bg-black/30 p-3 rounded"><summary class="font-semibold">12. ¿Qué es un CTE?</summary><div class="mt-2 text-sm">Subconsulta con nombre (WITH).</div></details>
+          <details class="bg-black/30 p-3 rounded"><summary class="font-semibold">13. ¿COUNT(*)?</summary><div class="mt-2 text-sm">Cuenta todas las filas del conjunto.</div></details>
+          <details class="bg-black/30 p-3 rounded"><summary class="font-semibold">14. ¿AVG?</summary><div class="mt-2 text-sm">Promedio de valores numéricos.</div></details>
+          <details class="bg-black/30 p-3 rounded"><summary class="font-semibold">15. ¿Por qué evitar SELECT *?</summary><div class="mt-2 text-sm">Puede traer datos innecesarios o sensibles y afectar rendimiento.</div></details>
+        </div>
+      </div>
+    </section>
+
+    <!-- Módulo 3 -->
+    <section id="mod3" class="card p-6 mb-6">
+      <div class="flex justify-between items-start">
+        <div>
+          <h2 class="text-2xl font-bold" style="color:var(--neon4)">Módulo 3 — Tópicos Avanzados y Spring</h2>
+          <p class="mt-1 text-slate-300">Transacciones, índices, vistas y prácticas en Spring.</p>
+        </div>
+        <div class="text-sm opacity-80">Teoría + 15 preguntas</div>
+      </div>
+
+      <div class="mt-6 grid md:grid-cols-2 gap-4">
+        <article class="p-4 rounded bg-white/5">
+          <h3 class="font-semibold">Transacciones y ACID</h3>
+          <p class="mt-2 text-sm text-slate-200">Atomicidad, Consistencia, Aislamiento, Durabilidad — garantías para integridad de datos.</p>
+        </article>
+
+        <article class="p-4 rounded bg-white/5">
+          <h3 class="font-semibold">COMMIT / ROLLBACK</h3>
+          <p class="mt-2 text-sm text-slate-200">COMMIT confirma; ROLLBACK revierte ante error.</p>
+        </article>
+
+        <article class="p-4 rounded bg-white/5">
+          <h3 class="font-semibold">INDEX y VIEW</h3>
+          <p class="mt-2 text-sm text-slate-200">Índices para velocidad, vistas para abstracción y seguridad.</p>
+        </article>
+
+        <article class="p-4 rounded bg-white/5">
+          <h3 class="font-semibold">@Transactional y DTO</h3>
+          <p class="mt-2 text-sm text-slate-200">@Transactional gestiona transacciones en Spring; DTOs transportan datos entre capas.</p>
+        </article>
+
+        <article class="p-4 rounded bg-white/5">
+          <h3 class="font-semibold">JpaRepository vs CrudRepository</h3>
+          <p class="mt-2 text-sm text-slate-200">CrudRepository = CRUD básico; JpaRepository añade paginación y utilidades JPA.</p>
+        </article>
+
+        <article class="p-4 rounded bg-white/5">
+          <h3 class="font-semibold">Buenas prácticas</h3>
+          <p class="mt-2 text-sm text-slate-200">Usa DTOs, evita N+1, indexa con criterio y mantén transacciones cortas.</p>
+        </article>
+      </div>
+
+      <div class="mt-6">
+        <h3 class="text-lg font-bold" style="color:var(--neon3)">Preguntas (Mód 3)</h3>
+        <div class="grid md:grid-cols-2 gap-3 mt-3">
+          <!-- 15 questions -->
+          <details class="bg-black/30 p-3 rounded"><summary class="font-semibold">1. ¿Atomicidad?</summary><div class="mt-2 text-sm">Todo o nada en la transacción.</div></details>
+          <details class="bg-black/30 p-3 rounded"><summary class="font-semibold">2. ¿Consistencia?</summary><div class="mt-2 text-sm">Mantener reglas y pasar a un estado válido.</div></details>
+          <details class="bg-black/30 p-3 rounded"><summary class="font-semibold">3. ¿Aislamiento?</summary><div class="mt-2 text-sm">Evitar interferencia entre transacciones concurrentes.</div></details>
+          <details class="bg-black/30 p-3 rounded"><summary class="font-semibold">4. ¿Durabilidad?</summary><div class="mt-2 text-sm">Persistencia de cambios tras commit, aun con fallos.</div></details>
+          <details class="bg-black/30 p-3 rounded"><summary class="font-semibold">5. ¿Cuando usar ROLLBACK?</summary><div class="mt-2 text-sm">Al ocurrir un error en la transacción.</div></details>
+          <details class="bg-black/30 p-3 rounded"><summary class="font-semibold">6. ¿Ventaja INDEX?</summary><div class="mt-2 text-sm">Acelerar búsquedas SELECT.</div></details>
+          <details class="bg-black/30 p-3 rounded"><summary class="font-semibold">7. ¿Desventaja INDEX?</summary><div class="mt-2 text-sm">Mayor espacio y coste en escrituras.</div></details>
+          <details class="bg-black/30 p-3 rounded"><summary class="font-semibold">8. ¿Qué es VIEW?</summary><div class="mt-2 text-sm">Consulta guardada como tabla virtual.</div></details>
+          <details class="bg-black/30 p-3 rounded"><summary class="font-semibold">9. ¿Qué hace @Transactional?</summary><div class="mt-2 text-sm">Gestiona commit/rollback automáticamente en Spring.</div></details>
+          <details class="bg-black/30 p-3 rounded"><summary class="font-semibold">10. ¿Qué es DTO?</summary><div class="mt-2 text-sm">Objeto para transferir datos entre capas sin exponer entidad.</div></details>
+          <details class="bg-black/30 p-3 rounded"><summary class="font-semibold">11. ¿Qué añade JpaRepository?</summary><div class="mt-2 text-sm">Paginación y sorting sobre CrudRepository.</div></details>
+          <details class="bg-black/30 p-3 rounded"><summary class="font-semibold">12. ¿Qué es N+1 problem?</summary><div class="mt-2 text-sm">Muchas consultas por mal fetching, se resuelve con fetch join.</div></details>
+          <details class="bg-black/30 p-3 rounded"><summary class="font-semibold">13. ¿Qué hace flush()?</summary><div class="mt-2 text-sm">Envía cambios pendientes al proveedor (sin commit).</div></details>
+          <details class="bg-black/30 p-3 rounded"><summary class="font-semibold">14. ¿Transacción distribuida?</summary><div class="mt-2 text-sm">Transacción que abarca múltiples sistemas/recursos.</div></details>
+          <details class="bg-black/30 p-3 rounded"><summary class="font-semibold">15. ¿Mejor práctica de transacciones?</summary><div class="mt-2 text-sm">Mantenerlas cortas y manejar excepciones correctamente.</div></details>
+        </div>
+      </div>
+    </section>
+
+    <!-- Módulo 4 (Desafíos) - same content as earlier -->
+    <section id="mod4" class="card p-6 mb-6">
+      <h2 class="text-2xl font-bold" style="color:var(--neon2)">Módulo 4 — Desafíos de Consultas</h2>
+      <p class="mt-1 text-slate-300">Esquema de Ventas y ejercicios por niveles — toca para ver la solución SQL.</p>
+      <div class="mt-3 p-3 bg-black/25 rounded">
+        <pre class="text-sm">Esquema:
+clientes(cliente_id,nombre,ciudad,fecha_registro)
+productos(producto_id,nombre,stock,precio_costo,precio_venta,categoria_id)
+categorias(categoria_id,nombre_categoria)
+ventas(venta_id,cliente_id,fecha_venta,total_venta)
+venta_detalle(detalle_id,venta_id,producto_id,cantidad,precio_unitario)</pre>
+      </div>
+      <!-- Buttons and SQL toggles (d1..d30) reuse previous SQLs -->
+      <div class="mt-4 space-y-4">
+        <!-- Nivel 1 -->
+        <div>
+          <h3 class="font-semibold text-indigo-300">Nivel 1 — Básico (6)</h3>
+          <div class="grid md:grid-cols-2 gap-2 mt-2">
+            <button class="p-3 bg-gradient-to-r from-indigo-500 to-cyan-400 rounded text-left" onclick="toggleSQL('d1')">1. Mostrar todos los clientes</button>
+            <pre id="d1" class="hidden p-3 bg-black/20 rounded">SELECT * FROM clientes;</pre>
+
+            <button class="p-3 bg-gradient-to-r from-indigo-500 to-cyan-400 rounded text-left" onclick="toggleSQL('d2')">2. Listar productos ordenados por nombre</button>
+            <pre id="d2" class="hidden p-3 bg-black/20 rounded">SELECT * FROM productos ORDER BY nombre ASC;</pre>
+
+            <button class="p-3 bg-gradient-to-r from-indigo-500 to-cyan-400 rounded text-left" onclick="toggleSQL('d3')">3. Productos con stock &lt; 10</button>
+            <pre id="d3" class="hidden p-3 bg-black/20 rounded">SELECT nombre, stock FROM productos WHERE stock &lt; 10;</pre>
+
+            <button class="p-3 bg-gradient-to-r from-indigo-500 to-cyan-400 rounded text-left" onclick="toggleSQL('d4')">4. Ventas antes de 2024-03-01</button>
+            <pre id="d4" class="hidden p-3 bg-black/20 rounded">SELECT * FROM ventas WHERE fecha_venta &lt; '2024-03-01';</pre>
+
+            <button class="p-3 bg-gradient-to-r from-indigo-500 to-cyan-400 rounded text-left" onclick="toggleSQL('d5')">5. Productos con precio_venta &gt; 100</button>
+            <pre id="d5" class="hidden p-3 bg-black/20 rounded">SELECT nombre, precio_venta FROM productos WHERE precio_venta &gt; 100;</pre>
+
+            <button class="p-3 bg-gradient-to-r from-indigo-500 to-cyan-400 rounded text-left" onclick="toggleSQL('d6')">6. Clientes registrados después 2024-01-31</button>
+            <pre id="d6" class="hidden p-3 bg-black/20 rounded">SELECT * FROM clientes WHERE fecha_registro &gt; '2024-01-31';</pre>
+          </div>
+        </div>
+
+        <!-- Nivel 2 -->
+        <div>
+          <h3 class="font-semibold text-indigo-300">Nivel 2 — JOINs (6)</h3>
+          <div class="grid md:grid-cols-2 gap-2 mt-2">
+            <button class="p-3 bg-gradient-to-r from-cyan-400 to-emerald-400 rounded text-left" onclick="toggleSQL('d7')">1. Ventas con nombre de cliente</button>
+            <pre id="d7" class="hidden p-3 bg-black/20 rounded">SELECT v.venta_id,c.nombre,v.total_venta FROM ventas v JOIN clientes c ON v.cliente_id=c.cliente_id;</pre>
+
+            <button class="p-3 bg-gradient-to-r from-cyan-400 to-emerald-400 rounded text-left" onclick="toggleSQL('d8')">2. Producto + categoría</button>
+            <pre id="d8" class="hidden p-3 bg-black/20 rounded">SELECT p.nombre,cat.nombre_categoria FROM productos p JOIN categorias cat ON p.categoria_id=cat.categoria_id;</pre>
+
+            <button class="p-3 bg-gradient-to-r from-cyan-400 to-emerald-400 rounded text-left" onclick="toggleSQL('d9')">3. Ventas a Quetzaltenango</button>
+            <pre id="d9" class="hidden p-3 bg-black/20 rounded">SELECT v.* FROM ventas v JOIN clientes c ON v.cliente_id=c.cliente_id WHERE c.ciudad='Quetzaltenango';</pre>
+
+            <button class="p-3 bg-gradient-to-r from-cyan-400 to-emerald-400 rounded text-left" onclick="toggleSQL('d10')">4. Productos y total vendidos</button>
+            <pre id="d10" class="hidden p-3 bg-black/20 rounded">SELECT p.nombre,COALESCE(SUM(vd.cantidad),0) AS total_vendida FROM productos p LEFT JOIN venta_detalle vd ON p.producto_id=vd.producto_id GROUP BY p.nombre;</pre>
+
+            <button class="p-3 bg-gradient-to-r from-cyan-400 to-emerald-400 rounded text-left" onclick="toggleSQL('d11')">5. Detalle ventas marzo 2024</button>
+            <pre id="d11" class="hidden p-3 bg-black/20 rounded">SELECT v.venta_id,c.nombre AS cliente,p.nombre AS producto,vd.cantidad FROM ventas v JOIN clientes c ON v.cliente_id=c.cliente_id JOIN venta_detalle vd ON v.venta_id=vd.venta_id JOIN productos p ON vd.producto_id=p.producto_id WHERE MONTH(v.fecha_venta)=3 AND YEAR(v.fecha_venta)=2024;</pre>
+
+            <button class="p-3 bg-gradient-to-r from-cyan-400 to-emerald-400 rounded text-left" onclick="toggleSQL('d12')">6. Categorías y productos</button>
+            <pre id="d12" class="hidden p-3 bg-black/20 rounded">SELECT c.nombre_categoria,p.nombre FROM categorias c LEFT JOIN productos p ON c.categoria_id=p.categoria_id ORDER BY c.nombre_categoria;</pre>
+          </div>
+        </div>
+
+        <!-- Nivel 3 -->
+        <div>
+          <h3 class="font-semibold text-indigo-300">Nivel 3 — Analítico (6)</h3>
+          <div class="grid md:grid-cols-2 gap-2 mt-2">
+            <button class="p-3 bg-gradient-to-r from-amber-400 to-amber-200 rounded text-left" onclick="toggleSQL('d13')">1. Total ventas histórico</button>
+            <pre id="d13" class="hidden p-3 bg-black/20 rounded">SELECT SUM(total_venta) AS total_historial FROM ventas;</pre>
+
+            <button class="p-3 bg-gradient-to-r from-amber-400 to-amber-200 rounded text-left" onclick="toggleSQL('d14')">2. Contar productos por categoría</button>
+            <pre id="d14" class="hidden p-3 bg-black/20 rounded">SELECT c.nombre_categoria,COUNT(p.producto_id) AS total_productos FROM categorias c LEFT JOIN productos p ON c.categoria_id=p.categoria_id GROUP BY c.nombre_categoria;</pre>
+
+            <button class="p-3 bg-gradient-to-r from-amber-400 to-amber-200 rounded text-left" onclick="toggleSQL('d15')">3. Total gastado por cliente</button>
+            <pre id="d15" class="hidden p-3 bg-black/20 rounded">SELECT c.nombre,SUM(v.total_venta) AS total_gastado FROM clientes c JOIN ventas v ON c.cliente_id=v.cliente_id GROUP BY c.nombre ORDER BY total_gastado DESC;</pre>
+
+            <button class="p-3 bg-gradient-to-r from-amber-400 to-amber-200 rounded text-left" onclick="toggleSQL('d16')">4. Categorías con &gt; 10 productos</button>
+            <pre id="d16" class="hidden p-3 bg-black/20 rounded">SELECT c.nombre_categoria,COUNT(p.producto_id) AS cantidad FROM categorias c JOIN productos p ON c.categoria_id=p.categoria_id GROUP BY c.nombre_categoria HAVING COUNT(p.producto_id)&gt;10;</pre>
+
+            <button class="p-3 bg-gradient-to-r from-amber-400 to-amber-200 rounded text-left" onclick="toggleSQL('d17')">5. Promedio precio por categoría</button>
+            <pre id="d17" class="hidden p-3 bg-black/20 rounded">SELECT c.nombre_categoria,AVG(p.precio_venta) AS promedio_precio FROM productos p JOIN categorias c ON p.categoria_id=c.categoria_id GROUP BY c.nombre_categoria;</pre>
+
+            <button class="p-3 bg-gradient-to-r from-amber-400 to-amber-200 rounded text-left" onclick="toggleSQL('d18')">6. Ventas por ciudad</button>
+            <pre id="d18" class="hidden p-3 bg-black/20 rounded">SELECT c.ciudad,COUNT(v.venta_id) AS total_ventas FROM ventas v JOIN clientes c ON v.cliente_id=c.cliente_id GROUP BY c.ciudad;</pre>
+          </div>
+        </div>
+
+        <!-- Nivel 4 -->
+        <div>
+          <h3 class="font-semibold text-indigo-300">Nivel 4 — Subconsultas (6)</h3>
+          <div class="grid md:grid-cols-2 gap-2 mt-2">
+            <button class="p-3 bg-gradient-to-r from-pink-500 to-pink-300 rounded text-left" onclick="toggleSQL('d19')">1. Productos &gt; promedio</button>
+            <pre id="d19" class="hidden p-3 bg-black/20 rounded">SELECT nombre,precio_venta FROM productos WHERE precio_venta &gt; (SELECT AVG(precio_venta) FROM productos);</pre>
+
+            <button class="p-3 bg-gradient-to-r from-pink-500 to-pink-300 rounded text-left" onclick="toggleSQL('d20')">2. Productos nunca vendidos</button>
+            <pre id="d20" class="hidden p-3 bg-black/20 rounded">SELECT nombre FROM productos WHERE producto_id NOT IN (SELECT producto_id FROM venta_detalle);</pre>
+
+            <button class="p-3 bg-gradient-to-r from-pink-500 to-pink-300 rounded text-left" onclick="toggleSQL('d21')">3. Venta con mayor monto</button>
+            <pre id="d21" class="hidden p-3 bg-black/20 rounded">SELECT * FROM ventas WHERE total_venta = (SELECT MAX(total_venta) FROM ventas);</pre>
+
+            <button class="p-3 bg-gradient-to-r from-pink-500 to-pink-300 rounded text-left" onclick="toggleSQL('d22')">4. Clientes que compraron 'Libros'</button>
+            <pre id="d22" class="hidden p-3 bg-black/20 rounded">SELECT DISTINCT c.nombre FROM clientes c JOIN ventas v ON c.cliente_id=v.cliente_id JOIN venta_detalle vd ON v.venta_id=vd.venta_id JOIN productos p ON vd.producto_id=p.producto_id JOIN categorias ca ON p.categoria_id=ca.categoria_id WHERE ca.nombre_categoria='Libros';</pre>
+
+            <button class="p-3 bg-gradient-to-r from-pink-500 to-pink-300 rounded text-left" onclick="toggleSQL('d23')">5. Productos con stock &lt; promedio</button>
+            <pre id="d23" class="hidden p-3 bg-black/20 rounded">SELECT nombre,stock FROM productos WHERE stock &lt; (SELECT AVG(stock) FROM productos);</pre>
+
+            <button class="p-3 bg-gradient-to-r from-pink-500 to-pink-300 rounded text-left" onclick="toggleSQL('d24')">6. Clientes con gasto &gt; promedio</button>
+            <pre id="d24" class="hidden p-3 bg-black/20 rounded">SELECT nombre FROM clientes WHERE cliente_id IN (SELECT cliente_id FROM ventas GROUP BY cliente_id HAVING SUM(total_venta) &gt; (SELECT AVG(total_venta) FROM ventas));</pre>
+          </div>
+        </div>
+
+        <!-- Nivel 5 -->
+        <div>
+          <h3 class="font-semibold text-indigo-300">Nivel 5 — Extras (CTE / NOT EXISTS / Top) (6)</h3>
+          <div class="grid md:grid-cols-2 gap-2 mt-2">
+            <button class="p-3 bg-gradient-to-r from-amber-500 to-yellow-400 rounded text-left" onclick="toggleSQL('d25')">1. CTE: total por cliente</button>
+            <pre id="d25" class="hidden p-3 bg-black/20 rounded">WITH total_cliente AS (SELECT cliente_id,SUM(total_venta) AS total FROM ventas GROUP BY cliente_id) SELECT c.nombre,tc.total FROM clientes c JOIN total_cliente tc ON c.cliente_id=tc.cliente_id ORDER BY tc.total DESC;</pre>
+
+            <button class="p-3 bg-gradient-to-r from-amber-500 to-yellow-400 rounded text-left" onclick="toggleSQL('d26')">2. Productos sin ventas (NOT EXISTS)</button>
+            <pre id="d26" class="hidden p-3 bg-black/20 rounded">SELECT p.nombre FROM productos p WHERE NOT EXISTS (SELECT 1 FROM venta_detalle vd WHERE vd.producto_id = p.producto_id);</pre>
+
+            <button class="p-3 bg-gradient-to-r from-amber-500 to-yellow-400 rounded text-left" onclick="toggleSQL('d27')">3. Categorías con avg &gt; 200</button>
+            <pre id="d27" class="hidden p-3 bg-black/20 rounded">SELECT c.nombre_categoria,AVG(p.precio_venta) AS avg_precio FROM categorias c JOIN productos p ON c.categoria_id=p.categoria_id GROUP BY c.nombre_categoria HAVING AVG(p.precio_venta) &gt; 200;</pre>
+
+            <button class="p-3 bg-gradient-to-r from-amber-500 to-yellow-400 rounded text-left" onclick="toggleSQL('d28')">4. Top 3 clientes por gasto</button>
+            <pre id="d28" class="hidden p-3 bg-black/20 rounded">SELECT c.nombre,SUM(v.total_venta) AS total FROM clientes c JOIN ventas v ON c.cliente_id=v.cliente_id GROUP BY c.nombre ORDER BY total DESC LIMIT 3;</pre>
+
+            <button class="p-3 bg-gradient-to-r from-amber-500 to-yellow-400 rounded text-left" onclick="toggleSQL('d29')">5. Último precio_unitario por producto</button>
+            <pre id="d29" class="hidden p-3 bg-black/20 rounded">SELECT p.nombre, (SELECT vd.precio_unitario FROM venta_detalle vd JOIN ventas v ON vd.venta_id=v.venta_id WHERE vd.producto_id=p.producto_id ORDER BY v.fecha_venta DESC LIMIT 1) AS ultimo_precio FROM productos p;</pre>
+
+            <button class="p-3 bg-gradient-to-r from-amber-500 to-yellow-400 rounded text-left" onclick="toggleSQL('d30')">6. Ventas con &gt;3 productos distintos</button>
+            <pre id="d30" class="hidden p-3 bg-black/20 rounded">SELECT v.venta_id,COUNT(DISTINCT vd.producto_id) AS productos_distintos FROM ventas v JOIN venta_detalle vd ON v.venta_id=vd.venta_id GROUP BY v.venta_id HAVING COUNT(DISTINCT vd.producto_id) &gt; 3;</pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Módulo 5: Repaso Rápido -->
+    <section id="mod5" class="card p-6 mb-6">
+      <h2 class="text-2xl font-bold" style="color:var(--neon1)">Módulo 5 — Repaso Rápido</h2>
+      <p class="mt-1 text-slate-300">Tarjetas cortas para leer justo antes del examen.</p>
+      <div class="mt-4 grid sm:grid-cols-2 md:grid-cols-3 gap-3">
+        <!-- cards same as before (short) -->
+        <div class="p-3 rounded bg-black/25"><h4 class="font-semibold">DDL vs DML</h4><p class="text-sm mt-1">DDL = estructura. DML = datos.</p></div>
+        <div class="p-3 rounded bg-black/25"><h4 class="font-semibold">PK / FK</h4><p class="text-sm mt-1">PK = único. FK = referencia.</p></div>
+        <div class="p-3 rounded bg-black/25"><h4 class="font-semibold">Normalización</h4><p class="text-sm mt-1">Evita duplicidad y anomalías.</p></div>
+        <div class="p-3 rounded bg-black/25"><h4 class="font-semibold">1FN / 2FN / 3FN</h4><p class="text-sm mt-1">Atómico → dependencia total → sin transitivas.</p></div>
+        <div class="p-3 rounded bg-black/25"><h4 class="font-semibold">Anomalías</h4><p class="text-sm mt-1">Inserción, borrado, actualización.</p></div>
+        <div class="p-3 rounded bg-black/25"><h4 class="font-semibold">ER & Cardinalidad</h4><p class="text-sm mt-1">Entidad-relación, 1:1,1:N,N:M.</p></div>
+        <div class="p-3 rounded bg-black/25"><h4 class="font-semibold">N:M → Tabla puente</h4><p class="text-sm mt-1">Tabla intermedia con 2 FKs.</p></div>
+        <div class="p-3 rounded bg-black/25"><h4 class="font-semibold">CHAR / VARCHAR</h4><p class="text-sm mt-1">CHAR fijo; VARCHAR variable.</p></div>
+        <div class="p-3 rounded bg-black/25"><h4 class="font-semibold">INNER / LEFT JOIN</h4><p class="text-sm mt-1">INNER = coincidencias; LEFT = todo izquierda + coincidencias.</p></div>
+        <div class="p-3 rounded bg-black/25"><h4 class="font-semibold">GROUP BY</h4><p class="text-sm mt-1">Agrupa para funciones agregadas.</p></div>
+        <div class="p-3 rounded bg-black/25"><h4 class="font-semibold">WHERE / HAVING</h4><p class="text-sm mt-1">WHERE antes, HAVING después.</p></div>
+        <div class="p-3 rounded bg-black/25"><h4 class="font-semibold">SELECT DISTINCT</h4><p class="text-sm mt-1">Quita duplicados.</p></div>
+        <div class="p-3 rounded bg-black/25"><h4 class="font-semibold">LIKE/IN/BETWEEN/IS NULL</h4><p class="text-sm mt-1">Patrón/lista/rango/nulos.</p></div>
+        <div class="p-3 rounded bg-black/25"><h4 class="font-semibold">ORDER BY / LIMIT / OFFSET</h4><p class="text-sm mt-1">Ordena y pagina.</p></div>
+        <div class="p-3 rounded bg-black/25"><h4 class="font-semibold">CTE/Subconsultas</h4><p class="text-sm mt-1">WITH y subconsultas para claridad.</p></div>
+        <div class="p-3 rounded bg-black/25"><h4 class="font-semibold">COUNT/SUM/AVG/MAX/MIN</h4><p class="text-sm mt-1">Funciones de agregación.</p></div>
+        <div class="p-3 rounded bg-black/25"><h4 class="font-semibold">ACID</h4><p class="text-sm mt-1">Atomicidad, Consistencia, Aislamiento, Durabilidad.</p></div>
+        <div class="p-3 rounded bg-black/25"><h4 class="font-semibold">COMMIT/ROLLBACK</h4><p class="text-sm mt-1">Confirmar o revertir transacciones.</p></div>
+        <div class="p-3 rounded bg-black/25"><h4 class="font-semibold">INDEX / VIEW</h4><p class="text-sm mt-1">Índice acelera; view abstrae.</p></div>
+        <div class="p-3 rounded bg-black/25"><h4 class="font-semibold">@Transactional / DTO / Repos</h4><p class="text-sm mt-1">@Transactional = commits automáticos; DTOs trasladan datos; JpaRepository añade paginación.</p></div>
+      </div>
+    </section>
+
+    <!-- Módulo 6: Quiz Relámpago mezcla 10 preguntas (kept earlier) -->
+    <section id="mod6" class="card p-6 mb-6">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 class="text-2xl font-bold" style="color:var(--neon2)">Módulo 6 — Quiz Mixto</h2>
+          <p class="mt-1 text-slate-300">10 preguntas aleatorias de los Mód 1-3, puntaje y mensaje final divertido.</p>
+        </div>
+        <div class="flex gap-2">
+          <button id="quizShuffle" class="px-3 py-2 rounded glow-btn">Mezclar</button>
+          <button id="quizStart" class="px-3 py-2 rounded small-ghost">Iniciar</button>
+        </div>
+      </div>
+
+      <div id="quizBox" class="hidden mt-4 p-4 bg-black/20 rounded">
+        <div class="flex justify-between items-center">
+          <div>Puntuación: <strong id="quizScore">0</strong></div>
+          <div>Pregunta <span id="quizIdx">0</span>/10</div>
+        </div>
+
+        <div id="quizCard" class="mt-4 p-4 rounded bg-gradient-to-br from-indigo-900 to-cyan-900">
+          <div id="quizQuestion" class="font-semibold text-lg"></div>
+          <div id="quizOptions" class="grid md:grid-cols-2 gap-3 mt-3"></div>
+        </div>
+
+        <div class="mt-3 flex justify-between">
+          <button id="quizNext" class="px-3 py-2 rounded small-ghost">Siguiente</button>
+          <button id="quizFinish" class="px-3 py-2 rounded glow-btn">Terminar</button>
+        </div>
+      </div>
+
+      <div id="quizResult" class="hidden mt-4 p-4 rounded text-center"></div>
+    </section>
+
+    <!-- Módulo 7: Emparejar Saber (SELECTION) -->
+    <section id="mod7" class="card p-6 mb-6">
+      <div class="flex items-start justify-between">
+        <div>
+          <h2 class="text-2xl font-bold" style="color:var(--neon2)">Módulo 7 — Módulo 7: Emparejar Saber</h2>
+          <p class="mt-1 text-slate-300">Selecciona un término y luego su definición. 10 parejas por ronda.</p>
+        </div>
+        <div class="flex gap-2">
+          <button id="matchShuffle" class="px-3 py-2 rounded glow-btn">Mezclar</button>
+          <button id="matchReset" class="px-3 py-2 rounded small-ghost">Reiniciar</button>
+        </div>
+      </div>
+
+      <div class="mt-6 grid md:grid-cols-2 gap-4">
+        <div class="p-4 rounded bg-black/20">
+          <h3 class="font-semibold">Términos</h3>
+          <div id="termsList" class="mt-3 space-y-2"></div>
+        </div>
+
+        <div class="p-4 rounded bg-black/20">
+          <h3 class="font-semibold">Definiciones</h3>
+          <div id="defsList" class="mt-3 space-y-2"></div>
+        </div>
+      </div>
+
+      <div id="matchFeedback" class="mt-4 text-center"></div>
+    </section>
+
+    <!-- Módulo 8: Relámpago -->
+    <section id="mod8" class="card p-6 mb-12">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 class="text-2xl font-bold" style="color:var(--neon3)">Módulo 8 — Relámpago ⚡ (1 minuto)</h2>
+          <p class="mt-1 text-slate-300">Responde tantas preguntas como puedas en 60 segundos. Algunas tendrán 2 opciones, otras 4 (mezcladas).</p>
+        </div>
+
+        <div class="flex gap-2">
+          <button id="lightStart" class="px-3 py-2 rounded glow-btn">Iniciar Relámpago</button>
+          <button id="lightReset" class="px-3 py-2 rounded small-ghost">Reiniciar</button>
+        </div>
+      </div>
+
+      <div id="lightBox" class="hidden mt-4 p-4 bg-black/20 rounded">
+        <div class="flex justify-between items-center gap-4">
+          <div>Puntos: <strong id="lightScore">0</strong></div>
+          <div class="flex-1 mx-4 bg-white/6 rounded p-1">
+            <div id="timeBar" class="timer-bar" style="width:100%"></div>
+          </div>
+          <div>Tiempo: <strong id="timeLeft">60</strong>s</div>
+        </div>
+
+        <div id="lightCard" class="mt-4 p-4 rounded bg-gradient-to-br from-pink-900 to-orange-800">
+          <div id="lightQuestion" class="font-semibold text-lg"></div>
+          <div id="lightOptions" class="grid md:grid-cols-2 gap-3 mt-3"></div>
+        </div>
+      </div>
+
+      <div id="lightResult" class="hidden mt-4 p-4 rounded text-center"></div>
+
+      <div class="mt-3 text-sm text-slate-400">Récord local: <strong id="lightHigh">0</strong> pts (guardado en este navegador)</div>
+    </section>
+
+  </main>
+
+  <footer class="text-center py-6 text-slate-400">Hecho con ⚡ por tu repaso — ¡a romper el examen!</footer>
+
+  <!-- Sounds -->
+  <audio id="sndCorrect" src="https://actions.google.com/sounds/v1/cartoon/clang_and_wobble.ogg" preload="auto"></audio>
+  <audio id="sndWrong" src="https://actions.google.com/sounds/v1/cartoon/wood_plank_flicks.ogg" preload="auto"></audio>
+  <audio id="sndWin" src="https://actions.google.com/sounds/v1/cartoon/concussive_hit_guitar_boing.ogg" preload="auto"></audio>
+  <audio id="sndTick" src="https://actions.google.com/sounds/v1/alarms/alarm_clock.ogg" preload="auto"></audio>
+
+  <script>
+    // ---------- Utility ----------
+    function toggleSQL(id){ const el=document.getElementById(id); if(!el) return; el.classList.toggle('hidden'); }
+    function shuffle(a){ for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } }
+
+    // Unlock audio on first user gesture
+    const sndCorrect=document.getElementById('sndCorrect'), sndWrong=document.getElementById('sndWrong'), sndWin=document.getElementById('sndWin'), sndTick=document.getElementById('sndTick');
+    function unlockAudio(){ [sndCorrect,sndWrong,sndWin,sndTick].forEach(s=>{ s.play().catch(()=>{}); s.pause(); s.currentTime=0; }); document.removeEventListener('click', unlockAudio); }
+    document.addEventListener('click', unlockAudio);
+
+    // Smooth nav scroll
+    document.querySelectorAll('nav a').forEach(a=>{
+      a.addEventListener('click', (e)=>{
+        e.preventDefault();
+        const target=document.querySelector(a.getAttribute('href'));
+        if(target) window.scrollTo({ top: target.offsetTop - 70, behavior:'smooth' });
+      });
+    });
+
+    // ---------- QUIZ (module 6) ----------
+    // Pools (reused condensed from earlier)
+    const poolM1 = [
+      {q:"¿Qué es DDL? Da un ejemplo.", o:["Lenguaje para manipular datos","Lenguaje que define la estructura (ej: CREATE TABLE)","Lenguaje de permisos"], a:1},
+      {q:"¿Para qué sirve una PRIMARY KEY?", o:["Permitir duplicados","Identificar un registro único","Hacer JOINs"], a:1},
+      {q:"1FN indica:", o:["Valores atómicos","Dependencia parcial","Ninguno"], a:0},
+      {q:"Implementación estándar de N:M:", o:["Columna JSON","Tabla puente con 2 FKs","VIEW"], a:1}
+    ];
+    const poolM2 = [
+      {q:"¿Qué devuelve INNER JOIN?", o:["Solo coincidencias","Todas filas izquierda","Todas filas derecha"], a:0},
+      {q:"¿Para qué sirve GROUP BY?", o:["Ordenar","Agrupar para agregados","Crear índices"], a:1},
+      {q:"LIKE 'A%' busca:", o:["Terminan con A","Empiezan con A","Contienen A"], a:1},
+    ];
+    const poolM3 = [
+      {q:"Atomicidad significa:", o:["Todo o nada","Persistencia","Orden"], a:0},
+      {q:"¿Qué hace COMMIT?", o:["Revertir","Confirmar cambios","Crear índices"], a:1},
+      {q:"Ventaja de INDEX:", o:["Acelera SELECTs","Acelera INSERTs","Reduce nulos"], a:0}
+    ];
+    const combinedPool = [...poolM1, ...poolM2, ...poolM3];
+
+    // quiz logic
+    let quizSet=[], quizIdx=0, quizScore=0;
+    const quizBox=document.getElementById('quizBox'), quizQuestion=document.getElementById('quizQuestion'), quizOptions=document.getElementById('quizOptions');
+    function prepareQuiz(){
+      const pool = [...combinedPool];
+      shuffle(pool);
+      quizSet = pool.slice(0,10).map(q=>{
+        const opts = q.o.map((t,i)=>({t,i})); shuffle(opts);
+        const newIdx = opts.findIndex(x=> x.i === q.a);
+        return {q:q.q,o:opts.map(x=>x.t),a:newIdx};
+      });
+      quizIdx=0; quizScore=0; document.getElementById('quizScore').textContent=0;
+      quizBox.classList.remove('hidden'); document.getElementById('quizResult').classList.add('hidden');
+      showQuizQuestion();
+    }
+    function showQuizQuestion(){
+      const item=quizSet[quizIdx];
+      if(!item) return;
+      quizQuestion.textContent = item.q;
+      quizOptions.innerHTML = '';
+      item.o.forEach((opt,i)=>{
+        const btn=document.createElement('button');
+        btn.className='p-3 rounded bg-white/5 hover:bg-white/10';
+        btn.textContent=opt;
+        btn.onclick=()=> {
+          Array.from(quizOptions.children).forEach(b=> b.disabled=true);
+          if(i===item.a){ quizScore++; document.getElementById('quizScore').textContent=quizScore; sndCorrect.play(); btn.classList.add('correct-flash'); }
+          else { sndWrong.play(); btn.classList.add('wrong-flash'); quizOptions.children[item.a].classList.add('correct-flash'); }
+        };
+        quizOptions.appendChild(btn);
+      });
+      document.getElementById('quizIdx').textContent = (quizIdx+1) + '/10';
+    }
+    document.getElementById('quizStart').addEventListener('click', ()=> prepareQuiz());
+    document.getElementById('quizShuffle').addEventListener('click', ()=> { shuffle(combinedPool); alert('Preguntas mezcladas!'); });
+    document.getElementById('quizNext').addEventListener('click', ()=>{
+      if(quizIdx < quizSet.length -1){ quizIdx++; showQuizQuestion(); } else finishQuiz();
+    });
+    function finishQuiz(){
+      quizBox.classList.add('hidden');
+      const res = document.getElementById('quizResult');
+      res.classList.remove('hidden');
+      const pct = quizScore/quizSet.length;
+      let title='';
+      if(pct>=0.9){ title="🎉 ¡Excelente, maestro Jedi de las BD!"; sndWin.play(); }
+      else if(pct>=0.7){ title="👏 Muy bien — estás dominando muchas cosas"; sndCorrect.play(); }
+      else if(pct>=0.5){ title="🙂 Bien, sigue repasando — te queda poco"; sndWrong.play(); }
+      else { title="😅 Hmm... hora de repasar JOINs y transacciones"; sndWrong.play(); }
+      res.innerHTML = `<div class="text-2xl font-bold">${title}</div><div class="mt-2 text-lg">Puntaje: <strong>${quizScore}</strong> / ${quizSet.length}</div><div class="mt-3 text-sm opacity-80">Recarga o presiona 'Mezclar' para otra ronda.</div>`;
+    }
+    document.getElementById('quizFinish').addEventListener('click', finishQuiz);
+
+    // ---------- Matching (module 7) enhanced feedback ----------
+    const matchPairsPool = [
+      {term:"DDL", def:"Lenguaje para definir estructura (CREATE/ALTER/DROP)."},
+      {term:"DML", def:"Lenguaje para manipular datos (INSERT/UPDATE/DELETE/SELECT)."},
+      {term:"PRIMARY KEY", def:"Clave única que identifica una fila, no admite NULL."},
+      {term:"FOREIGN KEY", def:"Campo que referencia la PK de otra tabla para integridad referencial."},
+      {term:"Normalización", def:"Proceso de organizar tablas para evitar redundancia y anomalías."},
+      {term:"1FN", def:"Cada celda tiene un solo valor atómico."},
+      {term:"2FN", def:"No hay dependencias parciales en claves compuestas."},
+      {term:"3FN", def:"No hay dependencias transitivas entre atributos no clave."},
+      {term:"Anomalía Inserción", def:"Imposibilidad de insertar sin introducir datos no deseados."},
+      {term:"Anomalía Borrado", def:"Borrar que elimina información que se debería conservar."},
+      {term:"Anomalía Actualización", def:"Actualizar un valor en muchos lugares provoca inconsistencia."},
+      {term:"ER Diagram", def:"Mapa visual de entidades, atributos y relaciones."},
+      {term:"1:N", def:"Una entidad relacionada con muchas de otra entidad."},
+      {term:"N:M", def:"Relación muchos-a-muchos implementada con tabla puente."},
+      {term:"CHAR", def:"Campo de longitud fija."},
+      {term:"VARCHAR", def:"Campo de longitud variable."},
+      {term:"INNER JOIN", def:"Devuelve solo filas coincidentes en ambas tablas."},
+      {term:"LEFT JOIN", def:"Devuelve todas las filas de la izquierda y coincidencias de la derecha."},
+      {term:"GROUP BY", def:"Agrupa filas para aplicar agregaciones."},
+      {term:"HAVING", def:"Filtra grupos después de GROUP BY."},
+      {term:"SELECT DISTINCT", def:"Elimina duplicados en los resultados."},
+      {term:"LIKE", def:"Operador para búsqueda por patrón."},
+      {term:"IN", def:"Comprueba pertenencia a una lista de valores."},
+      {term:"BETWEEN", def:"Comprueba si un valor está dentro de un rango."},
+      {term:"IS NULL", def:"Comprueba ausencia de valor (NULL)."},
+      {term:"ORDER BY", def:"Ordena resultados (ASC/DESC)."},
+      {term:"LIMIT/OFFSET", def:"Controlan cantidad y salto para paginación."},
+      {term:"CTE (WITH)", def:"Subconsulta nombrada para legibilidad y reuso."},
+      {term:"COUNT/SUM/AVG", def:"Funciones de agregación para contar/sumar/promediar."},
+      {term:"ACID", def:"Atomicidad, Consistencia, Aislamiento, Durabilidad."},
+      {term:"COMMIT", def:"Confirma los cambios de una transacción."},
+      {term:"ROLLBACK", def:"Revierte la transacción ante un error."},
+      {term:"INDEX", def:"Estructura que acelera búsquedas pero penaliza escrituras."},
+      {term:"VIEW", def:"Consulta guardada que actúa como tabla virtual."},
+      {term:"@Transactional", def:"Anotación en Spring para gestionar transacciones automáticamente."},
+      {term:"DTO", def:"Objeto para transferir datos entre capas de forma segura."},
+      {term:"JpaRepository", def:"Repositorio con paginación y utilidades JPA."},
+      {term:"CrudRepository", def:"Repositorio con operaciones CRUD básicas."},
+      {term:"N+1 problem", def:"Muchísimas consultas por mal fetching (resolver con fetch join)."},
+      {term:"flush() JPA", def:"Envía cambios pendientes al proveedor de persistencia sin commit."}
+    ];
+
+    let matchPairs=[], selectedTerm=null, scoreMatch=0;
+    function buildMatchRound(){
+      const pool=[...matchPairsPool]; shuffle(pool);
+      matchPairs=pool.slice(0,10);
+      const terms = matchPairs.map((p,idx)=>({id:idx,text:p.term})); const defs = matchPairs.map((p,idx)=>({id:idx,text:p.def}));
+      shuffle(terms); shuffle(defs);
+      const tlist=document.getElementById('termsList'); const dlist=document.getElementById('defsList');
+      tlist.innerHTML=''; dlist.innerHTML='';
+      terms.forEach(t=>{
+        const div=document.createElement('div'); div.className='term bg-white/5'; div.style.padding='10px'; div.style.border='1px solid rgba(255,255,255,0.04)'; div.textContent=t.text;
+        div.dataset.id=t.id; div.onclick=()=> selectTerm(t.id,div); tlist.appendChild(div);
+      });
+      defs.forEach(d=>{
+        const div=document.createElement('div'); div.className='def bg-white/5'; div.style.padding='10px'; div.style.border='1px solid rgba(255,255,255,0.04)'; div.textContent=d.text;
+        div.dataset.id=d.id; div.onclick=()=> selectDef(d.id,div); dlist.appendChild(div);
+      });
+      selectedTerm=null; scoreMatch=0; document.getElementById('matchFeedback').innerHTML='';
+    }
+
+    function selectTerm(id, el){
+      document.querySelectorAll('#termsList .term').forEach(x=> x.style.outline='');
+      el.style.outline='3px solid rgba(139,92,246,0.45)'; selectedTerm=id;
+      document.getElementById('matchFeedback').innerHTML = `<div class="text-slate-200">Término seleccionado: <strong>${el.textContent}</strong></div>`;
+    }
+
+    function selectDef(defId, defEl){
+      if(selectedTerm===null){ document.getElementById('matchFeedback').innerHTML = `<div class="text-amber-300">Primero selecciona un término.</div>`; return; }
+      const correct = (parseInt(selectedTerm) === parseInt(defId));
+      const termEl = Array.from(document.querySelectorAll('#termsList .term')).find(t => t.dataset.id == selectedTerm);
+      if(correct){
+        // visual - green highlight and disable both
+        sndCorrect.play();
+        termEl.classList.add('disabled'); defEl.classList.add('disabled');
+        termEl.style.background = 'linear-gradient(90deg, rgba(16,185,129,0.12), rgba(139,92,246,0.04))';
+        defEl.style.background = 'linear-gradient(90deg, rgba(16,185,129,0.12), rgba(6,182,212,0.04))';
+        termEl.classList.add('correct-flash'); defEl.classList.add('correct-flash');
+        scoreMatch++; document.getElementById('matchFeedback').innerHTML = `<div class="text-green-300 font-semibold">¡Correcto! 🔥 (${scoreMatch}/10)</div>`;
+      } else {
+        // visual - red flash on incorrect selection, brief shake
+        sndWrong.play();
+        defEl.classList.add('wrong-flash');
+        defEl.style.border='2px solid rgba(239,68,68,0.9)';
+        setTimeout(()=> { defEl.style.border='1px solid rgba(255,255,255,0.04)'; defEl.classList.remove('wrong-flash'); }, 600);
+        document.getElementById('matchFeedback').innerHTML = `<div class="text-amber-300 font-semibold">Incorrecto — intenta de nuevo</div>`;
+      }
+      // reset selection
+      selectedTerm=null;
+      document.querySelectorAll('#termsList .term').forEach(x=> x.style.outline='');
+      // check finished
+      const disabledTerms = document.querySelectorAll('#termsList .term.disabled').length;
+      if(disabledTerms === 10){
+        sndWin.play();
+        document.getElementById('matchFeedback').innerHTML = `<div class="text-2xl font-bold text-green-300">🔥 ¡Eres el maestro del matching relacional! 🎯</div>`;
+      }
+    }
+
+    document.getElementById('matchShuffle').addEventListener('click', ()=> { buildMatchRound(); alert('Emparejamientos mezclados!'); });
+    document.getElementById('matchReset').addEventListener('click', ()=> { buildMatchRound(); });
+
+    // init matching
+    buildMatchRound();
+
+    // ---------- Lightning (module 8) ----------
+    // We'll reuse combinedPool for lightning questions, but expand a bit
+    const lightningPool = [...combinedPool,
+      {q:"¿Qué evita la normalización?", o:["Diseño claro","Redundancia y anomalías"], a:1},
+      {q:"¿Que hace LEFT JOIN?", o:["Devuelve todas las filas izquierda + coincidencias","Solo coincidencias"], a:0},
+      {q:"COMMIT hace:", o:["Revertir","Confirmar"], a:1},
+      {q:"¿Qué es una VIEW?", o:["Consulta guardada (tabla virtual)","Índice físico"], a:0}
+    ];
+    let lightSet=[], lightIdx=0, lightScore=0, lightTime=60, lightTimer=null;
+    const lightBox=document.getElementById('lightBox'), lightQuestion=document.getElementById('lightQuestion'), lightOptions=document.getElementById('lightOptions');
+    const timeBar=document.getElementById('timeBar'), timeLeftDisplay=document.getElementById('timeLeft'), lightHighDisplay=document.getElementById('lightHigh');
+
+    // load high score
+    const localKey = 'repaso_bd_light_high';
+    function loadHigh(){ const v = parseInt(localStorage.getItem(localKey) || '0',10); lightHighDisplay.textContent = v; }
+    loadHigh();
+
+    function prepareLightning(){
+      // build shuffled set larger than needed
+      const pool = [...lightningPool];
+      shuffle(pool);
+      lightSet = pool.slice(0, 100); // plenty; we'll pick sequentially
+      lightIdx = 0; lightScore = 0; lightTime = 60;
+      document.getElementById('lightScore').textContent = 0;
+      timeLeftDisplay.textContent = lightTime;
+      timeBar.style.width = '100%';
+      lightBox.classList.remove('hidden'); document.getElementById('lightResult').classList.add('hidden');
+      startLightningTimer();
+      showNextLightningQuestion();
+    }
+
+    function startLightningTimer(){
+      if(lightTimer) clearInterval(lightTimer);
+      lightTimer = setInterval(()=>{
+        lightTime--;
+        if(lightTime < 0) { finishLightning(); return; }
+        timeLeftDisplay.textContent = lightTime;
+        const pct = Math.max(0,(lightTime/60)*100);
+        timeBar.style.width = pct + '%';
+        // warning tick when <6s
+        if(lightTime <= 6) { sndTick.play().catch(()=>{}); }
+      }, 1000);
+    }
+
+    function showNextLightningQuestion(){
+      if(lightIdx >= lightSet.length) { finishLightning(); return; }
+      const item = lightSet[lightIdx];
+      // decide 2 or 4 options randomly (50/50)
+      const chooseCount = Math.random() < 0.5 ? 2 : 4;
+      // build options: include correct and fill with other random options from pool
+      const options = [item.o[item.a]];
+      // collect other options texts from other questions
+      const others = [];
+      for(let i=0;i<lightSet.length && others.length < (chooseCount-1); i++){
+        if(lightSet[i] === item) continue;
+        lightSet[i].o.forEach(opt => { if(others.length < (chooseCount-1)) others.push(opt); });
+      }
+      shuffle(others);
+      while(options.length < chooseCount) options.push(others.pop());
+      shuffle(options);
+      // find correct index
+      const correctIndex = options.findIndex(x=> x === item.o[item.a]);
+      // render
+      lightQuestion.textContent = item.q;
+      lightOptions.innerHTML = '';
+      options.forEach((opt,i)=>{
+        const btn=document.createElement('button');
+        btn.className = 'p-3 rounded bg-white/5 hover:bg-white/10';
+        btn.textContent = opt;
+        btn.onclick = () => {
+          // immediate feedback: green flash if correct, red otherwise; then advance immediately
+          Array.from(lightOptions.children).forEach(b=> b.disabled=true);
+          if(i === correctIndex){ lightScore++; document.getElementById('lightScore').textContent = lightScore; sndCorrect.play();
+            // green pulse
+            lightOptions.children[i].classList.add('correct-flash');
+          } else { sndWrong.play(); lightOptions.children[i].classList.add('wrong-flash'); }
+          // move to next question immediately after short delay
+          setTimeout(()=> {
+            lightIdx++;
+            if(lightTime <= 0) finishLightning(); else showNextLightningQuestion();
+          }, 300);
+        };
+        lightOptions.appendChild(btn);
+      });
+    }
+
+    function finishLightning(){
+      if(lightTimer) clearInterval(lightTimer);
+      lightBox.classList.add('hidden');
+      const res = document.getElementById('lightResult');
+      res.classList.remove('hidden');
+      // highscore logic
+      const prev = parseInt(localStorage.getItem(localKey) || '0',10);
+      let title='';
+      if(lightScore > prev){
+        localStorage.setItem(localKey, ''+lightScore);
+        title = `🏆 Nuevo récord: ${lightScore} puntos — ¡brutal!`;
+      } else {
+        title = `Puntaje: ${lightScore}. Récord: ${prev}.`;
+      }
+      loadHigh();
+      // fun message
+      let msg = '';
+      if(lightScore >= 20) msg = '⚡ Increíble velocidad, mereces un trofeo.';
+      else if(lightScore >= 10) msg = '🔥 Muy rápido — buen trabajo.';
+      else if(lightScore >= 5) msg = '🙂 Bien hecho, sigue practicando.';
+      else msg = '😅 Te faltó velocidad — repasemos JOINs!';
+      res.innerHTML = `<div class="text-2xl font-bold">${title}</div><div class="mt-2 text-lg">${msg}</div><div class="mt-3 text-sm opacity-80">Recarga o presiona reiniciar para otra ronda.</div>`;
+      // stop tick
+      try{ sndTick.pause(); sndTick.currentTime = 0; }catch(e){}
+    }
+
+    document.getElementById('lightStart').addEventListener('click', ()=> prepareLightning());
+    document.getElementById('lightReset').addEventListener('click', ()=> { if(lightTimer) clearInterval(lightTimer); prepareLightning(); });
+
+    // Initialize quiz & light shuffle
+    shuffle(combinedPool);
+    loadHigh();
+
+    // Small interactions
+    document.getElementById('startPractice').addEventListener('click', ()=> window.scrollTo({ top: document.getElementById('mod4').offsetTop - 70, behavior:'smooth' }));
+    // Unlock audio already registered above
+
+    // ensure keyboard quick start
+    document.addEventListener('keydown', (e)=> { if(e.key === 'Enter') document.getElementById('quizStart').click(); });
+
+    // init done
+  </script>
+</body>
+</html>
